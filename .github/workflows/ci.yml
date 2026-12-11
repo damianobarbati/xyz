@@ -1,0 +1,117 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - name: Install dependencies
+        run: |
+          bun install --frozen-lockfile
+          bun run --cwd packages/nfr --bun playwright install-deps chromium
+
+      - name: Run lint
+        run: |
+          bun run lint
+          git diff --exit-code
+
+      - name: Set up local environment
+        run: |
+          cp sample.env .env
+          set -a
+          source .env
+          set +a
+          cat .env >> "$GITHUB_ENV"
+          bun run setup
+
+      - name: Run tests
+        run: bun run test
+
+      - name: Build services
+        run: bun run build
+
+      - name: Start services
+        run: |
+          bun run start &
+          timeout 60 curl --retry 60 --retry-all-errors --retry-delay 1 --max-time 2 --fail --silent --show-error --output /dev/null http://localhost:8080/
+          timeout 60 curl --retry 60 --retry-all-errors --retry-delay 1 --max-time 2 --fail --silent --show-error --output /dev/null http://localhost:3000/
+
+      - name: Run browser tests
+        run: bun run --filter nfr test:browser
+
+      - name: Run E2E tests
+        run: bun run --filter nfr test:e2e
+
+      - name: Run Lighthouse tests
+        run: bun run --filter nfr test:lighthouse
+
+      - name: Run load tests
+        run: bun run --filter nfr test:load
+
+  build:
+    needs: test
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out tested revision
+        uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build API image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: packages/api/Dockerfile
+          load: true
+          push: false
+          tags: xyz-api:latest
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
+
+      - name: Build web image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: packages/web/Dockerfile
+          load: true
+          push: false
+          tags: xyz-web:latest
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+
+      - name: Check images
+        run: |
+          cp sample.env .env
+          set -a
+          source .env
+          set +a
+          docker compose up -d --wait --quiet-pull
+          sed -E 's/localhost/host.docker.internal/g' .env > docker.env
+
+          docker run -d --name xyz-api --add-host=host.docker.internal:host-gateway -p 8080:8080 --env-file docker.env xyz-api
+          docker run -d --name xyz-web --add-host=host.docker.internal:host-gateway -p 3000:3000 --env-file docker.env -e API_URL=http://localhost:8080 xyz-web
+
+          timeout 60 curl --retry 60 --retry-all-errors --retry-delay 1 --max-time 2 --fail --silent --show-error --output /dev/null http://localhost:8080/
+          timeout 60 curl --retry 60 --retry-all-errors --retry-delay 1 --max-time 2 --fail --silent --show-error --output /dev/null http://localhost:3000/

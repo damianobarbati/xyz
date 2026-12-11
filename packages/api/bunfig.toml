@@ -1,0 +1,7 @@
+[test]
+preload = ["./src/test/testSetup.ts"]
+root = "src"
+coverage = true
+coverageReporter = ["text", "lcov"]
+coverageDir = "../../.report/coverage"
+coveragePathIgnorePatterns = ["**/testing.ts", "**/authTest.ts"]

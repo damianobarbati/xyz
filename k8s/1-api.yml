@@ -1,0 +1,191 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: xyz
+  annotations:
+    keel.sh/policy: force
+    keel.sh/trigger: poll
+    keel.sh/pollSchedule: "@every 1m"
+    keel.sh/match-tag: "true"
+    keel.sh/imagePullSecret: ghcr-pull
+spec:
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: api
+    spec:
+      imagePullSecrets:
+        - name: ghcr-pull
+      containers:
+        - name: api
+          image: ghcr.io/damianobarbati/xyz-api:latest
+          imagePullPolicy: Always
+          envFrom:
+            - secretRef:
+                name: xyz-secrets
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            periodSeconds: 5
+            timeoutSeconds: 2
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+  namespace: xyz
+spec:
+  selector:
+    app: api
+  ports:
+    - port: 80
+      targetPort: 8080
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: api
+  namespace: xyz
+spec:
+  secretName: api-tls
+  dnsNames:
+    - api.xyz.dev
+  issuerRef:
+    name: letsencrypt-prod
+    kind: ClusterIssuer
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: auth-rate
+  namespace: xyz
+spec:
+  rateLimit:
+    average: 60
+    period: 1m
+    burst: 30
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: auth-code-rate
+  namespace: xyz
+spec:
+  rateLimit:
+    average: 5
+    period: 1m
+    burst: 2
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: assistant-rate
+  namespace: xyz
+spec:
+  rateLimit:
+    average: 5
+    period: 1m
+    burst: 5
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: assistant-cors
+  namespace: xyz
+spec:
+  headers:
+    accessControlAllowOriginList:
+      - https://xyz.dev
+    accessControlAllowCredentials: true
+    addVaryHeader: true
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: api-assistant
+  namespace: xyz
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: Host(`api.xyz.dev`) && (Path(`/assistant/chat`) || Path(`/assistant/chat/`)) && Method(`POST`)
+      kind: Rule
+      priority: 20
+      middlewares:
+        - name: assistant-cors
+        - name: request-body-limit
+        - name: assistant-rate
+      services:
+        - name: api
+          port: 80
+  tls:
+    secretName: api-tls
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: api
+  namespace: xyz
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: Host(`api.xyz.dev`)
+      kind: Rule
+      priority: 1
+      middlewares:
+        - name: request-body-limit
+      services:
+        - name: api
+          port: 80
+  tls:
+    secretName: api-tls
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: api-auth
+  namespace: xyz
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: Host(`api.xyz.dev`) && (Path(`/auth`) || PathPrefix(`/auth/`)) && !Method(`OPTIONS`)
+      kind: Rule
+      priority: 20
+      middlewares:
+        - name: request-body-limit
+        - name: auth-rate
+  tls:
+    secretName: api-tls
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: api-auth-routes
+  namespace: xyz
+spec:
+  parentRefs:
+    - name: api-auth
+  routes:
+    - match: (Path(`/auth/code`) || Path(`/auth/code/`)) && Method(`POST`)
+      kind: Rule
+      priority: 20
+      middlewares:
+        - name: auth-code-rate
+      services:
+        - name: api
+          port: 80
+    - match: PathPrefix(`/`)
+      kind: Rule
+      priority: 1
+      services:
+        - name: api
+          port: 80

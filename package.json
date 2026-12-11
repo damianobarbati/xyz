@@ -1,0 +1,42 @@
+{
+  "name": "xyz",
+  "version": "1.0.0",
+  "license": "UNLICENSED",
+  "author": "Damiano Barbati <damiano.barbati@gmail.com> (https://github.com/damianobarbati)",
+  "repository": "https://github.com/damianobarbati/xyz",
+  "description": "Prototype monorepo for web applications.",
+  "private": true,
+  "packageManager": "bun@1.4.5",
+  "engines": {
+    "bun": ">=1.4.5"
+  },
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "lint": "bun -b oxlint --fix && bun -b biome check --write --unsafe && bun check",
+    "teardown": "docker compose down --volumes --remove-orphans",
+    "setup": "docker compose up -d --wait --quiet-pull --remove-orphans",
+    "presetup": "bun run teardown",
+    "postsetup": "bun run --filter api migrate && bun run --filter api seed",
+    "predev": "kill -9 $(lsof -t -i:8080 -i:3000) 2>/dev/null || true",
+    "dev": "bun run --parallel --filter '*' --if-present dev",
+    "build": "bun run --parallel --filter '*' --if-present build",
+    "prestart": "kill -9 $(lsof -t -i:8080 -i:3000) 2>/dev/null || true",
+    "start": "bun run --parallel --filter '*' --if-present start",
+    "test": "bun run --sequential --filter '*' --if-present test",
+    "bump": "???"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.10",
+    "@types/node": "^26.6.12",
+    "oxlint": "^1.97.0",
+    "oxlint-better": "1.0.8",
+    "@types/bun": "1.4.5"
+  },
+  "patchedDependencies": {
+    "knex@3.3.0": "packages/api/patches/knex@3.3.0.patch",
+    "pg@8.23.1": "packages/api/patches/pg@8.23.1.patch"
+  }
+}

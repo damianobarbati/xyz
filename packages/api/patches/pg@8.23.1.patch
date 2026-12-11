@@ -1,0 +1,37 @@
+diff --git a/lib/index.js b/lib/index.js
+index e8b746149ca3480017b6faaa6c934bc5ce1ab2f0..55ddd2bcc94967d8b382d7a2a84996a302a485fc 100644
+--- a/lib/index.js
++++ b/lib/index.js
+@@ -44,30 +44,12 @@ try {
+ }
+ 
+ if (forceNative) {
+-  clientConstructor = require('./native')
++  throw new Error('Native PostgreSQL is not supported in this application.')
+ }
+ 
+ module.exports = new PG(clientConstructor)
+ 
+-// lazy require native module...the native module may not have installed
+ Object.defineProperty(module.exports, 'native', {
+-  configurable: true,
++  value: null,
+   enumerable: false,
+-  get() {
+-    let native = null
+-    try {
+-      native = new PG(require('./native'))
+-    } catch (err) {
+-      if (err.code !== 'MODULE_NOT_FOUND') {
+-        throw err
+-      }
+-    }
+-
+-    // overwrite module.exports.native so that getter is never called again
+-    Object.defineProperty(module.exports, 'native', {
+-      value: native,
+-    })
+-
+-    return native
+-  },
+ })

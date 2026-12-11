@@ -1,0 +1,17 @@
+{
+  "compilerOptions": {
+    "module": "esnext",
+    "allowImportingTsExtensions": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "noImplicitAny": false,
+    "jsx": "react-jsx",
+    "erasableSyntaxOnly": true,
+    "jsxImportSource": "preact",
+    "paths": {
+      "react": ["./packages/web/node_modules/preact/compat"],
+      "react-dom": ["./packages/web/node_modules/preact/compat"],
+      "react/jsx-runtime": ["./packages/web/node_modules/preact/jsx-runtime"]
+    }
+  }
+}

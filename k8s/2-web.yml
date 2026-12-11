@@ -1,0 +1,81 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: xyz
+  annotations:
+    keel.sh/policy: force
+    keel.sh/trigger: poll
+    keel.sh/pollSchedule: "@every 1m"
+    keel.sh/match-tag: "true"
+    keel.sh/imagePullSecret: ghcr-pull
+spec:
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      imagePullSecrets:
+        - name: ghcr-pull
+      containers:
+        - name: web
+          image: ghcr.io/damianobarbati/xyz-web:latest
+          imagePullPolicy: Always
+          envFrom:
+            - secretRef:
+                name: xyz-secrets
+          ports:
+            - containerPort: 3000
+          readinessProbe:
+            httpGet:
+              path: /env
+              port: 3000
+            periodSeconds: 5
+            timeoutSeconds: 2
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: xyz
+spec:
+  selector:
+    app: web
+  ports:
+    - port: 80
+      targetPort: 3000
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: web
+  namespace: xyz
+spec:
+  secretName: web-tls
+  dnsNames:
+    - xyz.dev
+  issuerRef:
+    name: letsencrypt-prod
+    kind: ClusterIssuer
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: web
+  namespace: xyz
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: Host(`xyz.dev`)
+      kind: Rule
+      middlewares:
+        - name: request-body-limit
+      services:
+        - name: web
+          port: 80
+  tls:
+    secretName: web-tls

@@ -1,0 +1,9 @@
+{
+  "options": {
+    "port": 9222,
+    "skipAudits": ["llms-txt", "ard-schema", "robots-txt"]
+  },
+  "categories": ["performance", "accessibility", "best-practices", "seo"],
+  "minScore": 0.95,
+  "maxJavaScriptBytes": 150000
+}

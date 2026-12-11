@@ -1,0 +1,7 @@
+{
+  "register": {
+    "endpoint": "/auth/register",
+    "minRequestsPerSecond": 10,
+    "maxP99Ms": 2000
+  }
+}

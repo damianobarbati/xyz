@@ -1,0 +1,73 @@
+diff --git a/lib/dialects/index.js b/lib/dialects/index.js
+index e561726c211d9d9d159effd9de13febe3e8d287c..4cfa4bbcb7d755c5c76932b34405edb3679e8ea5 100644
+--- a/lib/dialects/index.js
++++ b/lib/dialects/index.js
+@@ -3,18 +3,7 @@ Object.defineProperty(exports, '__esModule', { value: true });
+ exports.getDialectByNameOrAlias = void 0;
+ const { resolveClientNameWithAliases } = require('../util/helpers');
+ const dbNameToDialectLoader = Object.freeze({
+-  'better-sqlite3': () => require('./better-sqlite3'),
+-  cockroachdb: () => require('./cockroachdb'),
+-  mssql: () => require('./mssql'),
+-  mysql: () => require('./mysql'),
+-  mariadb: () => require('./mariadb'),
+-  mysql2: () => require('./mysql2'),
+-  oracle: () => require('./oracle'),
+-  oracledb: () => require('./oracledb'),
+-  pgnative: () => require('./pgnative'),
+   postgres: () => require('./postgres'),
+-  redshift: () => require('./redshift'),
+-  sqlite3: () => require('./sqlite3'),
+ });
+ /**
+  * Gets the Dialect object with the given client name or throw an
+diff --git a/lib/dialects/postgres/index.js b/lib/dialects/postgres/index.js
+index 498867648a5ede4f4955275ebdfbbffedca2d03b..0b81d33aee112d1fa75b14dafd97818546997bd3 100644
+--- a/lib/dialects/postgres/index.js
++++ b/lib/dialects/postgres/index.js
+@@ -222,43 +222,8 @@ class Client_PG extends Client {
+     });
+   }
+ 
+-  _stream(connection, obj, stream, options) {
+-    if (!obj.sql) throw new Error('The query is empty');
+-
+-    let PGQueryStream;
+-    if (process.browser) {
+-      PGQueryStream = undefined;
+-    } else {
+-      try {
+-        PGQueryStream = require('pg-query-stream');
+-      } catch (e) {
+-        if (
+-          e instanceof Error &&
+-          e.code === 'MODULE_NOT_FOUND' &&
+-          e.message.includes('pg-query-stream')
+-        ) {
+-          throw new Error(
+-            "knex PostgreSQL query streaming requires the 'pg-query-stream' package. Please install it (e.g. `npm i pg-query-stream`)."
+-          );
+-        }
+-        throw e;
+-      }
+-    }
+-    const sql = obj.sql;
+-
+-    return new Promise(function (resolver, rejecter) {
+-      const queryStream = connection.query(
+-        new PGQueryStream(sql, obj.bindings, options)
+-      );
+-
+-      queryStream.on('error', function (error) {
+-        rejecter(error);
+-        stream.emit('error', error);
+-      });
+-
+-      queryStream.on('end', resolver);
+-      queryStream.pipe(stream);
+-    });
++  _stream() {
++    throw new Error('PostgreSQL query streaming is not supported in this application.');
+   }
+ 
+   // Runs the query on the specified connection, providing the bindings

@@ -1,0 +1,28 @@
+{
+  "name": "web",
+  "version": "1.0.0",
+  "type": "module",
+  "imports": {
+    "#web/*": "./src/*"
+  },
+  "scripts": {
+    "dev": "bun --bun vite dev --logLevel error",
+    "build": "bun --bun vite build",
+    "start": "bun --bun fotone"
+  },
+  "dependencies": {
+    "fotone": "0.0.11"
+  },
+  "devDependencies": {
+    "ofetch": "^1.5.1",
+    "nano-ux": "^0.0.40",
+    "zod": "^4.6.7",
+    "react-hook-form": "^7.93.0",
+    "swr": "^2.5.1",
+    "tailwindcss": "^4.3.5",
+    "types": "workspace:*",
+    "vite": "^8.4.2",
+    "nano-ssg": "0.0.17",
+    "preact": "^11.3.0"
+  }
+}
