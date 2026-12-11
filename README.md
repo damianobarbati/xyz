@@ -1,4 +1,4 @@
-# xyz
+# XYZ
 
 This is an ESM-first, TypeScript-first prototype monorepo powered by Bun, Hono, Zod, Preact, Tailwind CSS, Vite,
 Playwright, Biome, and OXC.
